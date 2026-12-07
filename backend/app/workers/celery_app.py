@@ -1,13 +1,12 @@
 from celery import Celery
-from celery.signals import worker_process_init
 
 from ..config import settings
-from ..db import init_db
 
 celery_app = Celery(
     "parascribe",
     broker=settings.redis_url,
     backend=settings.redis_url,
+    include=["app.workers.tasks"],
 )
 
 celery_app.conf.update(
@@ -20,8 +19,3 @@ celery_app.conf.update(
     task_always_eager=settings.tasks_eager,
     broker_connection_retry_on_startup=True,
 )
-
-
-@worker_process_init.connect
-def initialize_worker(**_kwargs) -> None:
-    init_db()

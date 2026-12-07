@@ -25,7 +25,17 @@ Benchmarks are part of the product, not a README decoration. The same audio and 
 
 ## Results
 
-Results will be filled after Phase 1. Do not invent numbers.
+One CPU smoke run is recorded below. It checks the chunking and merge path on a multi-chunk file. It is not a WER sample and it is not a 10-minute comparison.
+
+### Smoke run
+
+Measured on 2026-12-07.
+
+| Hardware | Model | Compute | Workers | Audio | Wall time | RTF | Notes |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| i7-12650H, Docker Desktop/WSL2, 16 threads | small | int8 | 1 | 2:12 | 70.9 s | 0.54 | 12 repeated loops of a public-domain speech sample; 15 segments; the model was warm; checks chunking and merge, not WER |
+
+The repeated source makes this useful for pipeline correctness and rough RTF only. A natural 10-minute recording and a WER reference are still needed before comparing workers or providers.
 
 ### CPU reference
 
@@ -50,7 +60,7 @@ Results will be filled after Phase 1. Do not invent numbers.
 
 ## How to run
 
-The benchmark command will be added with the Phase 1 pipeline. It will print JSON with the fields above and write a row to `docs/benchmarks.md`.
+A benchmark command is planned. Until it lands, run a fixed sample through the API with one worker, record wall time and audio duration, then repeat with more workers. Keep the model, compute type, beam size, and language fixed.
 
 ## Reporting rules
 

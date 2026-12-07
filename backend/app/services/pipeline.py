@@ -131,6 +131,9 @@ def transcribe_chunk(session: Session, job_id: str, index: int) -> str:
     transcriber = get_transcriber()
     result = transcriber.transcribe(chunk_path, language=job.language)
 
+    if job.language is None and result.language:
+        job.language = result.language
+
     payload = {
         "language": result.language,
         "segments": [asdict(segment) for segment in result.segments],
