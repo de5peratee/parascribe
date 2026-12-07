@@ -6,7 +6,7 @@ Parascribe is a small, local-first pipeline with clear boundaries. The goal is t
 
 | Component | Responsibility |
 | --- | --- |
-| API | Upload, job status, transcript, export, static UI |
+| API | Upload, job status, transcript, export, built frontend |
 | Storage | Raw uploads, extracted audio, chunk audio, chunk results |
 | Audio | ffmpeg extraction, duration, silence detection, chunk slicing |
 | Chunker | Speech-aware chunk boundaries with overlap |
@@ -14,7 +14,15 @@ Parascribe is a small, local-first pipeline with clear boundaries. The goal is t
 | Workers | Parallel transcription, one chunk per task |
 | Merger | Global timestamps, overlap deduplication, segment merging |
 | Database | Jobs and transcript segments |
-| Web UI | Upload, progress, transcript, export |
+| Web UI | React upload, progress, transcript search, export |
+
+## Frontend
+
+The UI is a React 19 + TypeScript application built with Vite. Styling uses Tailwind CSS 4 and shadcn/ui components adapted to the project palette. The interface is deliberately sparse: Literata for display text, Golos Text for the interface, one accent color, and no decorative graphics. There is no runtime UI framework on the server.
+
+Development runs Vite on port 5173 and proxies `/api` to uvicorn on port 8000. Production builds `frontend/dist` in a Node stage and copies it into the API image. FastAPI mounts that directory at `/`, so one container serves both the UI and the API.
+
+The job link is resumable: `/?job=<id>` reads the job status and transcript again after a reload. The link is local and unauthenticated, like the rest of Phase 1.
 
 ## Data flow
 
@@ -27,6 +35,7 @@ upload -> data/uploads/<job>/<file>
        -> data/results/<job>/<index>.json
        -> merge -> PostgreSQL segments
        -> GET /api/jobs/<id>/transcript
+       -> React UI -> SRT, VTT, TXT, JSON
 ```
 
 ## Job state machine
@@ -82,21 +91,17 @@ PARASCRIBE_WHISPER_DEVICE=cuda
 PARASCRIBE_WHISPER_COMPUTE_TYPE=float16
 ```
 
-Docker Compose GPU support requires the NVIDIA container toolkit and a GPU override:
+Docker Compose GPU support requires the NVIDIA container toolkit. The repository ships a worker override:
 
-```yaml
-services:
-  worker:
-    deploy:
-      resources:
-        reservations:
-          devices:
-            - driver: nvidia
-              count: 1
-              capabilities: [gpu]
+```bash
+docker compose -f docker-compose.yml -f docker-compose.gpu.yml up --build
 ```
 
-Keep the API and database on CPU. Only the worker needs the GPU.
+It switches the worker to `cuda` and `float16`, and reserves one GPU. Keep the API and database on CPU. Only the worker needs the GPU.
+
+## Dependency note
+
+The `whisper` extra pins `av<19`. `faster-whisper` 1.2.1 still passes `metadata_errors` to `av.open`, and PyAV 19 removed that argument. The pin can be removed when faster-whisper ships the PyAV 19 change.
 
 ## Reference hardware
 

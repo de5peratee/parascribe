@@ -11,8 +11,8 @@ Deliverables:
 - Silence detection and speech-aware chunking with overlap.
 - Redis + Celery parallel chunk transcription.
 - Merge with global timestamps and overlap deduplication.
-- SRT, VTT, TXT export.
-- Minimal web UI with upload, progress, transcript.
+- SRT, VTT, TXT, JSON export.
+- React, Tailwind, and shadcn/ui web UI with upload, progress, transcript search, and export.
 - Docker Compose with API, worker, Redis, PostgreSQL.
 - Tests for chunker, merger, exporter, API.
 - README, architecture, chunking doc, ADRs.
@@ -21,9 +21,9 @@ Acceptance:
 
 - `docker compose up` works from a clean clone.
 - A 10-minute file with a local `small` model produces a transcript.
-- Chunk count and overlap are visible in the job metadata.
-- Exports are valid SRT/VTT/TXT.
-- `ruff` and `pytest` pass in CI.
+- The chunk plan and overlap are stored in the job metadata.
+- Exports are valid SRT/VTT/TXT/JSON.
+- `ruff`, `pytest`, the frontend lint, and the frontend build pass in CI.
 
 ## Phase 2: transcript editor
 
@@ -31,7 +31,7 @@ Deliverables:
 
 - Waveform with click-to-play.
 - Segment editing and timestamp correction.
-- Search and keyboard navigation.
+- Keyboard navigation and segment selection.
 - Save edits back to the database.
 - Export after edits.
 

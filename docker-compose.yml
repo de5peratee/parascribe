@@ -3,10 +3,12 @@ services:
     build: .
     container_name: parascribe-api
     command: uvicorn app.main:app --host 0.0.0.0 --port 8000
+    restart: unless-stopped
     env_file: .env
     environment:
       PARASCRIBE_ENV: docker
       PARASCRIBE_DATA_DIR: /data
+      HF_HOME: /data/models
       PARASCRIBE_DATABASE_URL: postgresql+psycopg://parascribe:parascribe@db:5432/parascribe
       PARASCRIBE_REDIS_URL: redis://redis:6379/0
       PARASCRIBE_TASKS_EAGER: "false"
@@ -28,10 +30,12 @@ services:
     build: .
     container_name: parascribe-worker
     command: celery -A app.workers.celery_app.celery_app worker --loglevel=info --concurrency=1
+    restart: unless-stopped
     env_file: .env
     environment:
       PARASCRIBE_ENV: docker
       PARASCRIBE_DATA_DIR: /data
+      HF_HOME: /data/models
       PARASCRIBE_DATABASE_URL: postgresql+psycopg://parascribe:parascribe@db:5432/parascribe
       PARASCRIBE_REDIS_URL: redis://redis:6379/0
       PARASCRIBE_TASKS_EAGER: "false"
@@ -50,6 +54,7 @@ services:
   db:
     image: postgres:17-alpine
     container_name: parascribe-db
+    restart: unless-stopped
     environment:
       POSTGRES_USER: parascribe
       POSTGRES_PASSWORD: parascribe
@@ -65,6 +70,7 @@ services:
   redis:
     image: redis:7-alpine
     container_name: parascribe-redis
+    restart: unless-stopped
     healthcheck:
       test: ["CMD", "redis-cli", "ping"]
       interval: 5s

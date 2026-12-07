@@ -2,14 +2,15 @@
 
 [![CI](https://github.com/de5peratee/parascribe/actions/workflows/ci.yml/badge.svg)](https://github.com/de5peratee/parascribe/actions/workflows/ci.yml)
 ![Python](https://img.shields.io/badge/python-3.12-0f2a22?style=flat-square&labelColor=050a08)
+![React](https://img.shields.io/badge/react-19-0f2a22?style=flat-square&labelColor=050a08&logo=react&logoColor=b9ebd9)
 ![License](https://img.shields.io/badge/license-MIT-c08a52?style=flat-square&labelColor=050a08)
 ![Status](https://img.shields.io/badge/status-phase%201-1e5c4f?style=flat-square&labelColor=050a08)
 
-Self-hosted audio intelligence. Upload audio or video, get a timestamped transcript with parallel chunk processing, and grow it into speakers, chapters, and transcript Q&A.
+Self-hosted transcription for long audio and video. Upload a recording, get a timestamped transcript with parallel chunk processing, and grow it into speakers, chapters, and transcript Q&A.
 
-![Parascribe upload screen](docs/assets/ui.png)
+![Parascribe with a completed transcript](docs/assets/ui.png)
 
-Most transcription tools are thin API wrappers. Parascribe is built around a parallel chunk pipeline:
+The core is a parallel chunk pipeline:
 
 - VAD splits audio at silence boundaries.
 - Chunks are transcribed concurrently by workers.
@@ -18,19 +19,32 @@ Most transcription tools are thin API wrappers. Parascribe is built around a par
 
 It runs locally with free models, supports CPU and GPU, and is designed to scale from a laptop to a small worker pool.
 
+<p align="center">
+  <img src="docs/assets/transcript.png" alt="Transcript with search and SRT, VTT, TXT, JSON exports" width="820" />
+</p>
+
 ## Status
 
-Phase 1 is in progress: upload, audio extraction, VAD chunking, parallel transcription, merge, transcript API, and export.
+Phase 1 is implemented and verified end to end in Docker with `faster-whisper` `small` and `int8` on CPU. The run covered an 11-second sample and a 2:12 multi-chunk file. The test suite uses a deterministic fake transcriber. Benchmark numbers are published only when they are measured.
 
 Roadmap:
 
 - [x] Repository, architecture, chunking and merge design
-- [ ] Phase 1: upload, VAD chunking, parallel transcription, merge, export
+- [x] Phase 1: upload, VAD chunking, parallel transcription, merge, export
 - [ ] Phase 2: transcript editor with waveform and click-to-play
 - [ ] Phase 3: speaker diarization and word alignment
 - [ ] Phase 4: LLM post-processing: chapters, summary, action items
 - [ ] Phase 5: transcript Q&A with timestamped citations
 - [ ] Phase 6: eval dashboard, model routing, multi-user
+
+## Stack
+
+- API: Python 3.12, FastAPI, SQLAlchemy, Pydantic
+- Queue: Redis, Celery
+- Data: PostgreSQL in Docker, SQLite for local development
+- Audio: ffmpeg, faster-whisper (CTranslate2)
+- UI: React 19, TypeScript, Vite, Tailwind CSS 4, shadcn/ui
+- Delivery: Docker Compose, GitHub Actions
 
 ## Architecture
 
@@ -59,7 +73,7 @@ docker compose up --build
 
 Open [http://localhost:8000](http://localhost:8000).
 
-The default worker uses CPU-friendly `faster-whisper` with `small` and `int8`.
+The image builds the React frontend, installs ffmpeg, and runs the CPU worker with `faster-whisper` `small` and `int8`. The model is cached in the `parascribe-data` volume under `/data/models`, so restarts do not download it again.
 
 For an NVIDIA GPU with the container toolkit:
 
@@ -67,11 +81,11 @@ For an NVIDIA GPU with the container toolkit:
 docker compose -f docker-compose.yml -f docker-compose.gpu.yml up --build
 ```
 
-This switches the worker to `cuda`, `float16`, and requests one GPU. See [docs/architecture.md](docs/architecture.md#gpu-worker).
+This switches the worker to `cuda`, `float16`, and requests one GPU. See [docs/architecture.md](docs/architecture.md#cpu-and-gpu).
 
 ## Local development
 
-Requirements: Python 3.12 and ffmpeg.
+Requirements: Python 3.12, ffmpeg, and Node 22+.
 
 ```bash
 python -m venv .venv
@@ -80,7 +94,30 @@ pip install -e ".[dev,whisper]"
 uvicorn app.main:app --reload --app-dir backend
 ```
 
-For a quick local run without Redis or Celery, set:
+In a second terminal, run the Vite dev server. It proxies `/api` to the API on port 8000:
+
+```bash
+cd frontend
+npm install
+npm run dev
+```
+
+Open [http://localhost:5173](http://localhost:5173). For a production-style local run, build the UI first and let FastAPI serve it:
+
+```bash
+npm --prefix frontend run build
+uvicorn app.main:app --app-dir backend
+```
+
+For UI work without audio, seed a completed demo job:
+
+```bash
+python scripts/seed_demo.py
+```
+
+A job link such as `/?job=<id>` restores the transcript after a reload.
+
+For a quick API run without Redis or Celery, set:
 
 ```env
 PARASCRIBE_TASKS_EAGER=true
@@ -115,7 +152,7 @@ The benchmark harness will compare sequential and parallel transcription on the 
 | Queue wait | time from upload to first worker |
 | Cost | local compute or provider cost per audio hour |
 
-Results will be added in `docs/benchmarks.md` after Phase 1.
+A 2:12 CPU smoke run with `small`, `int8`, and one worker completed in 70.9 seconds, RTF 0.54. The sample is 12 repeated loops of a public-domain speech clip, so it checks chunking and merge rather than WER. See [docs/benchmarks.md](docs/benchmarks.md#smoke-run) for the full run and the pending comparisons.
 
 ## Design decisions
 
@@ -131,6 +168,7 @@ Results will be added in `docs/benchmarks.md` after Phase 1.
 - No authentication or multi-user quotas yet.
 - Local filesystem storage in Phase 1; S3/MinIO comes later.
 - Cloud provider adapters and model routing are planned, not implemented.
+- Job links are local and unauthenticated. Do not expose the API to the open internet.
 
 ## License
 

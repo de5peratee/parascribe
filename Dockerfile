@@ -1,3 +1,14 @@
+FROM node:22-alpine AS frontend
+
+WORKDIR /web
+
+COPY frontend/package.json frontend/package-lock.json ./
+RUN npm ci
+
+COPY frontend/ ./
+RUN npm run build
+
+
 FROM python:3.12-slim
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
@@ -13,12 +24,13 @@ WORKDIR /app
 
 COPY pyproject.toml README.md ./
 COPY backend ./backend
-COPY web ./web
+COPY --from=frontend /web/dist ./frontend/dist
 
 RUN pip install -e ".[whisper]"
 
-RUN mkdir -p /data
-ENV PARASCRIBE_DATA_DIR=/data
+RUN mkdir -p /data/models
+ENV PARASCRIBE_DATA_DIR=/data \
+    HF_HOME=/data/models
 
 EXPOSE 8000
 
