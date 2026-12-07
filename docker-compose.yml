@@ -1,0 +1,76 @@
+services:
+  api:
+    build: .
+    container_name: parascribe-api
+    command: uvicorn app.main:app --host 0.0.0.0 --port 8000
+    env_file: .env
+    environment:
+      PARASCRIBE_ENV: docker
+      PARASCRIBE_DATA_DIR: /data
+      PARASCRIBE_DATABASE_URL: postgresql+psycopg://parascribe:parascribe@db:5432/parascribe
+      PARASCRIBE_REDIS_URL: redis://redis:6379/0
+      PARASCRIBE_TASKS_EAGER: "false"
+      PARASCRIBE_TRANSCRIBER: faster-whisper
+      PARASCRIBE_WHISPER_MODEL: small
+      PARASCRIBE_WHISPER_DEVICE: auto
+      PARASCRIBE_WHISPER_COMPUTE_TYPE: int8
+    ports:
+      - "8000:8000"
+    volumes:
+      - parascribe-data:/data
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  worker:
+    build: .
+    container_name: parascribe-worker
+    command: celery -A app.workers.celery_app.celery_app worker --loglevel=info --concurrency=1
+    env_file: .env
+    environment:
+      PARASCRIBE_ENV: docker
+      PARASCRIBE_DATA_DIR: /data
+      PARASCRIBE_DATABASE_URL: postgresql+psycopg://parascribe:parascribe@db:5432/parascribe
+      PARASCRIBE_REDIS_URL: redis://redis:6379/0
+      PARASCRIBE_TASKS_EAGER: "false"
+      PARASCRIBE_TRANSCRIBER: faster-whisper
+      PARASCRIBE_WHISPER_MODEL: small
+      PARASCRIBE_WHISPER_DEVICE: auto
+      PARASCRIBE_WHISPER_COMPUTE_TYPE: int8
+    volumes:
+      - parascribe-data:/data
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  db:
+    image: postgres:17-alpine
+    container_name: parascribe-db
+    environment:
+      POSTGRES_USER: parascribe
+      POSTGRES_PASSWORD: parascribe
+      POSTGRES_DB: parascribe
+    volumes:
+      - parascribe-db:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U parascribe -d parascribe"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  redis:
+    image: redis:7-alpine
+    container_name: parascribe-redis
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+volumes:
+  parascribe-data:
+  parascribe-db:

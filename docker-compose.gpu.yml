@@ -1,0 +1,12 @@
+services:
+  worker:
+    environment:
+      PARASCRIBE_WHISPER_DEVICE: cuda
+      PARASCRIBE_WHISPER_COMPUTE_TYPE: float16
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: 1
+              capabilities: [gpu]
