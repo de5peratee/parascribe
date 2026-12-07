@@ -24,9 +24,8 @@ WORKDIR /app
 
 COPY pyproject.toml README.md ./
 COPY backend ./backend
-COPY --from=frontend /web/dist ./frontend/dist
-
 RUN pip install -e ".[whisper]"
+COPY --from=frontend /web/dist ./frontend/dist
 
 RUN mkdir -p /data/models
 ENV PARASCRIBE_DATA_DIR=/data \
